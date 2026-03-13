@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Badminton EPS - Multi-Zones</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { 
+            touch-action: none; 
+            overflow: hidden; 
+            background-color: #0f172a;
+            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        
+        .court-wrapper {
+            position: relative;
+            width: 100%;
+            height: 65vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+        }
+
+        .badminton-court {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            background-color: #1e40af;
+            border: 4px solid white;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+        }
+
+        .line { position: absolute; background-color: white; pointer-events: none; }
+        .line-v-center { width: 2px; height: 100%; left: 50%; transform: translateX(-50%); }
+        .line-h-short { width: 100%; height: 2px; top: 25%; }
+        .line-h-back-service { width: 100%; height: 2px; bottom: 12%; }
+        .line-v-side-left { height: 100%; width: 2px; left: 8%; }
+        .line-v-side-right { height: 100%; width: 2px; right: 8%; }
+
+        .zone-interactive {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.5rem;
+            color: white;
+            cursor: grab;
+            user-select: none;
+            box-shadow: inset 0 0-15px rgba(0,0,0,0.3);
+            z-index: 10;
+            min-height: 30px;
+            min-width: 30px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .zone-interactive:active { cursor: grabbing; }
+
+        .resize-handle {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 24px;
+            height: 24px;
+            background: rgba(255,255,255,0.5);
+            cursor: nwse-resize;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-top-left-radius: 6px;
+            z-index: 20;
+        }
+        .resize-handle::after {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-right: 2px solid white;
+            border-bottom: 2px solid white;
+        }
+
+        /* Styles par défaut des zones */
+        #zone-court { background-color: rgba(239, 68, 68, 0.6); top: 5%; left: 10%; width: 80%; height: 15%; }
+        #zone-milieu { background-color: rgba(245, 158, 11, 0.6); top: 35%; left: 25%; width: 50%; height: 20%; }
+        #zone-arriere { background-color: rgba(34, 197, 94, 0.6); bottom: 5%; left: 10%; width: 80%; height: 15%; }
+        #zone-gauche { background-color: rgba(168, 85, 247, 0.6); top: 25%; left: 0%; width: 20%; height: 40%; }
+        #zone-droite { background-color: rgba(59, 130, 246, 0.6); top: 25%; right: 0%; width: 20%; height: 40%; }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 4px;
+            padding: 8px;
+            background: #0f172a;
+        }
+
+        .stat-card {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 4px;
+            border-radius: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="text-white h-screen flex flex-col">
+
+    <header class="p-3 flex justify-between items-center bg-slate-900 border-b border-slate-700">
+        <div>
+            <h1 class="text-sm font-bold text-blue-400 leading-none uppercase">Observation Badminton</h1>
+            <p class="text-[9px] uppercase tracking-widest opacity-60">5 Zones d'analyse</p>
+        </div>
+        <button onclick="resetData()" class="bg-red-500/20 hover:bg-red-500 text-red-500 hover:text-white p-2 rounded-lg transition-all border border-red-500/50">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+    </header>
+
+    <main class="court-wrapper flex-grow">
+        <div class="badminton-court" id="courtFrame">
+            <!-- Lignes du terrain -->
+            <div class="line line-v-center"></div>
+            <div class="line line-h-short"></div>
+            <div class="line line-h-back-service"></div>
+            <div class="line line-v-side-left"></div>
+            <div class="line line-v-side-right"></div>
+
+            <!-- Zones interactives -->
+            <div id="zone-court" class="zone-interactive" onpointerdown="onZoneInteraction(event, 'court')">
+                0 <div class="resize-handle" onpointerdown="onResizeStart(event, 'court')"></div>
+            </div>
+            <div id="zone-milieu" class="zone-interactive" onpointerdown="onZoneInteraction(event, 'milieu')">
+                0 <div class="resize-handle" onpointerdown="onResizeStart(event, 'milieu')"></div>
+            </div>
+            <div id="zone-arriere" class="zone-interactive" onpointerdown="onZoneInteraction(event, 'arriere')">
+                0 <div class="resize-handle" onpointerdown="onResizeStart(event, 'arriere')"></div>
+            </div>
+            <div id="zone-gauche" class="zone-interactive" onpointerdown="onZoneInteraction(event, 'gauche')">
+                0 <div class="resize-handle" onpointerdown="onResizeStart(event, 'gauche')"></div>
+            </div>
+            <div id="zone-droite" class="zone-interactive" onpointerdown="onZoneInteraction(event, 'droite')">
+                0 <div class="resize-handle" onpointerdown="onResizeStart(event, 'droite')"></div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="stat-grid border-t border-slate-700">
+        <div class="stat-card">
+            <p class="text-[8px] text-red-400 font-bold uppercase">Court</p>
+            <p id="pct-court" class="text-sm font-black">0%</p>
+        </div>
+        <div class="stat-card">
+            <p class="text-[8px] text-amber-400 font-bold uppercase">Milieu</p>
+            <p id="pct-milieu" class="text-sm font-black">0%</p>
+        </div>
+        <div class="stat-card">
+            <p class="text-[8px] text-green-400 font-bold uppercase">Arrière</p>
+            <p id="pct-arriere" class="text-sm font-black">0%</p>
+        </div>
+        <div class="stat-card">
+            <p class="text-[8px] text-purple-400 font-bold uppercase">Gauche</p>
+            <p id="pct-gauche" class="text-sm font-black">0%</p>
+        </div>
+        <div class="stat-card">
+            <p class="text-[8px] text-blue-400 font-bold uppercase">Droite</p>
+            <p id="pct-droite" class="text-sm font-black">0%</p>
+        </div>
+    </footer>
+
+    <script>
+        const state = {
+            counts: { court: 0, milieu: 0, arriere: 0, gauche: 0, droite: 0 },
+            isResizing: false,
+            hasMoved: false
+        };
+
+        function onResizeStart(e, zoneId) {
+            e.stopPropagation();
+            state.isResizing = true;
+            const el = document.getElementById(`zone-${zoneId}`);
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const startWidth = el.offsetWidth;
+            const startHeight = el.offsetHeight;
+            const courtRect = document.getElementById('courtFrame').getBoundingClientRect();
+
+            el.setPointerCapture(e.pointerId);
+
+            const onResizeMove = (me) => {
+                const dx = me.clientX - startX;
+                const dy = me.clientY - startY;
+                
+                // Redimensionnement avec limites bordures terrain
+                const newWidth = Math.max(30, Math.min(startWidth + dx, courtRect.width - el.offsetLeft));
+                const newHeight = Math.max(30, Math.min(startHeight + dy, courtRect.height - el.offsetTop));
+                
+                el.style.width = newWidth + 'px';
+                el.style.height = newHeight + 'px';
+            };
+
+            const onResizeUp = (ue) => {
+                state.isResizing = false;
+                el.releasePointerCapture(ue.pointerId);
+                document.removeEventListener('pointermove', onResizeMove);
+                document.removeEventListener('pointerup', onResizeUp);
+            };
+
+            document.addEventListener('pointermove', onResizeMove);
+            document.addEventListener('pointerup', onResizeUp);
+        }
+
+        function onZoneInteraction(e, zoneId) {
+            if (state.isResizing) return;
+
+            const el = document.getElementById(`zone-${zoneId}`);
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const startTop = el.offsetTop;
+            const startLeft = el.offsetLeft;
+            state.hasMoved = false;
+
+            el.setPointerCapture(e.pointerId);
+            
+            const onMove = (me) => {
+                const dx = me.clientX - startX;
+                const dy = me.clientY - startY;
+                
+                if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+                    state.hasMoved = true;
+                    const courtFrame = document.getElementById('courtFrame');
+                    const courtWidth = courtFrame.offsetWidth;
+                    const courtHeight = courtFrame.offsetHeight;
+                    
+                    let newTop = Math.max(0, Math.min(startTop + dy, courtHeight - el.offsetHeight));
+                    let newLeft = Math.max(0, Math.min(startLeft + dx, courtWidth - el.offsetWidth));
+                    
+                    el.style.top = newTop + 'px';
+                    el.style.left = newLeft + 'px';
+                }
+            };
+
+            const onUp = (ue) => {
+                el.releasePointerCapture(ue.pointerId);
+                document.removeEventListener('pointermove', onMove);
+                document.removeEventListener('pointerup', onUp);
+
+                if (!state.hasMoved) {
+                    increment(zoneId);
+                }
+            };
+
+            document.addEventListener('pointermove', onMove);
+            document.addEventListener('pointerup', onUp);
+        }
+
+        function increment(id) {
+            state.counts[id]++;
+            updateUI();
+        }
+
+        function updateUI() {
+            const zones = ['court', 'milieu', 'arriere', 'gauche', 'droite'];
+            zones.forEach(id => {
+                const el = document.getElementById(`zone-${id}`);
+                if (el.childNodes[0]) {
+                    el.childNodes[0].textContent = state.counts[id];
+                }
+            });
+
+            const total = Object.values(state.counts).reduce((a, b) => a + b, 0);
+            zones.forEach(id => {
+                const val = total > 0 ? Math.round((state.counts[id] / total) * 100) : 0;
+                document.getElementById(`pct-${id}`).textContent = val + '%';
+            });
+        }
+
+        function resetData() {
+            const confirmReset = document.createElement('div');
+            confirmReset.className = "fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-6 text-center";
+            confirmReset.innerHTML = `
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl max-w-sm text-white">
+                    <p class="mb-6 font-bold text-lg">Réinitialiser les compteurs ?</p>
+                    <div class="flex gap-4">
+                        <button id="btn-cancel" class="flex-1 bg-slate-700 p-4 rounded-xl">Non</button>
+                        <button id="btn-confirm" class="flex-1 bg-red-600 p-4 rounded-xl font-bold">Oui</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(confirmReset);
+            document.getElementById('btn-cancel').onclick = () => confirmReset.remove();
+            document.getElementById('btn-confirm').onclick = () => {
+                state.counts = { court: 0, milieu: 0, arriere: 0, gauche: 0, droite: 0 };
+                updateUI();
+                confirmReset.remove();
+            };
+        }
+    </script>
+</body>
+</html>
